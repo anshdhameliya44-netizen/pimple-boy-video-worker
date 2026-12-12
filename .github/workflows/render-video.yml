@@ -1,0 +1,52 @@
+name: Render Explainer Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        required: true
+        type: string
+      topic:
+        required: true
+        type: string
+      language:
+        required: false
+        default: "hindi"
+        type: string
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout worker
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install system tools and Hindi fonts
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core fonts-deva
+
+      - name: Install Node and Python packages
+        run: |
+          npm ci
+          npx remotion browser ensure
+          pip install requests
+
+      - name: Generate and Render Video
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          JOB_ID: ${{ github.event.inputs.job_id }}
+          TOPIC: ${{ github.event.inputs.topic }}
+          LANGUAGE: ${{ github.event.inputs.language }}
+        run: python worker.py
